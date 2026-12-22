@@ -26,7 +26,7 @@ public class Wheel {
     ItemDisplay[] itemDisp;
     BlockDisplay[] spokes;
     BlockDisplay hub;
-    BlockDisplay pointer;
+    TextDisplay pointer;
     TextDisplay titleDisp;
     Interaction click;
 

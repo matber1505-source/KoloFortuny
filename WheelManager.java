@@ -2,6 +2,8 @@ package pl.kolofortuny;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -33,6 +35,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -369,6 +372,16 @@ public class WheelManager {
         world.playSound(loc, sound, SoundCategory.BLOCKS, volume * mult, pitch);
     }
 
+    private TextColor pointerColor() {
+        String c = plugin.getConfig().getString("pointer.color", "white");
+        if (c.startsWith("#")) {
+            TextColor tc = TextColor.fromHexString(c);
+            if (tc != null) return tc;
+        }
+        NamedTextColor named = NamedTextColor.NAMES.value(c.toLowerCase(Locale.ROOT));
+        return named != null ? named : NamedTextColor.WHITE;
+    }
+
     private Material mat(String path, Material def) {
         Material m = Material.matchMaterial(plugin.getConfig().getString(path, def.name()));
         return (m != null && m.isBlock()) ? m : def;
@@ -419,10 +432,24 @@ public class WheelManager {
         w.spokes = new BlockDisplay[SPOKES];
         for (int j = 0; j < SPOKES; j++) w.spokes[j] = spawnBlock(world, base, mat("colors.spoke", Material.GOLD_BLOCK));
         w.hub = spawnBlock(world, base, mat("colors.hub", Material.COPPER_BLOCK));
-        w.pointer = spawnBlock(world, base, mat("colors.pointer", Material.RED_CONCRETE));
         spawnItems(w);
 
-        Location tl = base.clone().add(0, w.radius + 0.9, 0);
+        // wskaźnik (▼) i napis wiszą nad kołem, bez nachodzenia na pasy i przedmioty
+        float ptrScale = (float) plugin.getConfig().getDouble("pointer.scale", 4.0);
+        double ptrHeight = 0.18 * ptrScale;
+        Location pl = base.clone().add(0, w.radius + 0.15 + ptrHeight / 2.0, 0);
+        w.pointer = world.spawn(pl, TextDisplay.class, t -> {
+            t.text(Component.text(plugin.getConfig().getString("pointer.symbol", "▼"), pointerColor()));
+            t.setBillboard(Display.Billboard.CENTER);
+            t.setPersistent(false);
+            t.setDefaultBackground(false);
+            t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            t.setShadowed(true);
+            t.setTransformation(new Transformation(
+                    new Vector3f(), new Quaternionf(), new Vector3f(ptrScale), new Quaternionf()));
+        });
+
+        Location tl = base.clone().add(0, w.radius + 0.15 + ptrHeight + 0.35, 0);
         w.titleDisp = world.spawn(tl, TextDisplay.class, t -> {
             t.text(Texts.legacy(titleOf(w)));
             t.setBillboard(Display.Billboard.CENTER);
@@ -443,7 +470,6 @@ public class WheelManager {
         byInteraction.put(w.click.getUniqueId(), w);
 
         applyTransforms(w, 0);
-        applyPointer(w);
     }
 
     private void spawnItems(Wheel w) {
@@ -553,14 +579,12 @@ public class WheelManager {
 
             ItemDisplay icon = w.itemDisp == null ? null : w.itemDisp[i];
             if (icon != null) {
-                ItemStack it = w.items[i];
-                boolean cube = it != null && it.getType().isBlock() && it.getType().isSolid();
-                // płaskie przedmioty tuż nad pasem, bloki jako kostki leżące na pasie
-                float lift = zOff + THICK / 2f + (cube ? itemSize * 0.5f + 0.01f : 0.05f);
+                // wszystkie przedmioty (też bloki) płasko na pasie, jak zwykłe ikony
+                float lift = zOff + THICK / 2f + 0.05f;
                 Vector3f pos = new Vector3f(rad).mul((float) rItem).add(new Vector3f(n).mul(lift));
                 Vector3f ix = comb(right, s, up, -c);          // "prawo" obrazka = styczna zgodnie z zegarem
                 Quaternionf q = basis(ix, rad, n);
-                push(icon, new Transformation(pos, q, new Vector3f(itemSize), new Quaternionf()), interp);
+                push(icon, new Transformation(pos, q, new Vector3f(itemSize, itemSize, 0.03f), new Quaternionf()), interp);
             }
         }
 
@@ -580,18 +604,5 @@ public class WheelManager {
         Vector3f hx = comb(right, Math.cos(th), up, Math.sin(th));
         Vector3f hy = comb(right, -Math.sin(th), up, Math.cos(th));
         setBox(w.hub, new Vector3f(), hx, hy, n, 0.9f, 0.9f, 0.5f, interp);
-    }
-
-    /** Czerwony wskaźnik u góry (romb obrócony o 45 stopni), nieruchomy. */
-    private void applyPointer(Wheel w) {
-        Vector3f up = new Vector3f(0, 1, 0);
-        Vector3f n = new Vector3f((float) w.nx, 0, (float) w.nz);
-        Vector3f right = new Vector3f(n.z, 0, -n.x);
-        double a = Math.PI / 4;
-        Vector3f x = comb(right, Math.cos(a), up, Math.sin(a));
-        Vector3f y = comb(right, -Math.sin(a), up, Math.cos(a));
-        Vector3f pos = new Vector3f(up).mul((float) (w.radius + 0.2))
-                .add(new Vector3f(n).mul(THICK / 2f + 0.1f));
-        setBox(w.pointer, pos, x, y, n, 0.5f, 0.5f, 0.14f, 0);
     }
 }

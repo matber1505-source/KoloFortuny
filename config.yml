@@ -31,7 +31,13 @@ colors:
     - PINK_CONCRETE
   spoke: GOLD_BLOCK
   hub: COPPER_BLOCK
-  pointer: RED_CONCRETE
+
+# Wskaźnik nad kołem (znak lub napis). Kolor: nazwa (white, gold, aqua, ...) albo #RRGGBB.
+# Domyślnie biały, żeby nie myliło się z kolorami miejsc.
+pointer:
+  symbol: "▼"
+  color: white
+  scale: 4.0
 
 # Kody kolorów: &. Zmienne: {player}, {item}
 messages:
