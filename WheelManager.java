@@ -583,4 +583,3 @@ public class WheelManager {
         setBox(w.hub, new Vector3f(), hx, hy, n, 0.9f, 0.9f, 0.5f, interp);
     }
 }
-```[cite: 5]
