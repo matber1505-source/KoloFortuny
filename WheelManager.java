@@ -55,8 +55,6 @@ public class WheelManager {
         this.file = new File(plugin.getDataFolder(), "wheels.yml");
     }
 
-    // ------------------------------------------------------------------ storage
-
     public void load() {
         wheels.clear();
         if (!file.exists()) return;
@@ -117,16 +115,11 @@ public class WheelManager {
         }
     }
 
-    // ------------------------------------------------------------------ lookup
-
     public Wheel get(String id) { return id == null ? null : wheels.get(id.toLowerCase()); }
     public java.util.Set<String> ids() { return wheels.keySet(); }
     public Wheel getByInteraction(UUID id) { return byInteraction.get(id); }
     public int count() { return wheels.size(); }
 
-    // ------------------------------------------------------------------ create / edit
-
-    /** Ustawia środek i kierunek koła tak, żeby stało przed graczem i było do niego zwrócone. */
     private void placeInFront(Wheel w, Player p) {
         Location loc = p.getLocation();
         double yaw = Math.toRadians(loc.getYaw());
@@ -221,8 +214,6 @@ public class WheelManager {
         p.openInventory(inv);
     }
 
-    // ------------------------------------------------------------------ tick
-
     public void startTask() {
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 1L);
     }
@@ -259,8 +250,6 @@ public class WheelManager {
         }
     }
 
-    // ------------------------------------------------------------------ spin
-
     public boolean startSpin(Wheel w, Player p) {
         if (w.spinning) {
             if (p != null) p.sendActionBar(Texts.legacy(plugin.getConfig().getString("messages.spinning", "&cKoło już się kręci!")));
@@ -275,7 +264,6 @@ public class WheelManager {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         int k = filled.get(rnd.nextInt(filled.size()));
         double step = 360.0 / w.slots;
-        // koło zatrzymuje się dokładnie tak, że środek wylosowanego miejsca jest pod wskaźnikiem
         double targetMod = mod(-k * step, 360.0);
         double startMod = mod(w.angle, 360.0);
         int minT = Math.max(1, plugin.getConfig().getInt("spin.min-turns", 3));
@@ -355,8 +343,6 @@ public class WheelManager {
         Bukkit.broadcast(msg);
     }
 
-    // ------------------------------------------------------------------ helpers
-
     private static double mod(double a, double m) {
         double r = a % m;
         return r < 0 ? r + m : r;
@@ -403,7 +389,6 @@ public class WheelManager {
         return list;
     }
 
-    /** Każde miejsce w innym kolorze z palety; ostatnie nigdy nie ma koloru pierwszego. */
     private Material colorFor(int i, int n) {
         List<Material> pal = palette();
         int p = pal.size();
@@ -411,8 +396,6 @@ public class WheelManager {
         if (i == n - 1 && n > 1 && idx == 0) idx = 1;
         return pal.get(idx);
     }
-
-    // ------------------------------------------------------------------ spawn / remove
 
     private BlockDisplay spawnBlock(World world, Location loc, Material m) {
         return world.spawn(loc, BlockDisplay.class, d -> {
@@ -434,9 +417,8 @@ public class WheelManager {
         w.hub = spawnBlock(world, base, mat("colors.hub", Material.COPPER_BLOCK));
         spawnItems(w);
 
-        // wskaźnik (▼) i napis wiszą nad kołem, bez nachodzenia na pasy i przedmioty
         float ptrScale = (float) plugin.getConfig().getDouble("pointer.scale", 4.0);
-        double ptrHeight = 0.18 * ptrScale;
+        double ptrHeight = 0.28 * ptrScale;
         Location pl = base.clone().add(0, w.radius + 0.15 + ptrHeight / 2.0, 0);
         w.pointer = world.spawn(pl, TextDisplay.class, t -> {
             t.text(Component.text(plugin.getConfig().getString("pointer.symbol", "▼"), pointerColor()));
@@ -449,7 +431,8 @@ public class WheelManager {
                     new Vector3f(), new Quaternionf(), new Vector3f(ptrScale), new Quaternionf()));
         });
 
-        Location tl = base.clone().add(0, w.radius + 0.15 + ptrHeight + 0.35, 0);
+        double titleGap = Math.max(0.55, ptrHeight * 0.55);
+        Location tl = base.clone().add(0, w.radius + 0.15 + ptrHeight + titleGap, 0);
         w.titleDisp = world.spawn(tl, TextDisplay.class, t -> {
             t.text(Texts.legacy(titleOf(w)));
             t.setBillboard(Display.Billboard.CENTER);
@@ -457,6 +440,8 @@ public class WheelManager {
             t.setDefaultBackground(false);
             t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             t.setShadowed(true);
+            t.setTransformation(new Transformation(
+                    new Vector3f(0f, 0.18f, 0f), new Quaternionf(), new Vector3f(1f), new Quaternionf()));
         });
 
         float width = (float) (w.radius * 1.8);
@@ -518,8 +503,6 @@ public class WheelManager {
         w.click = null;
     }
 
-    // ------------------------------------------------------------------ geometry
-
     private static Quaternionf basis(Vector3f x, Vector3f y, Vector3f z) {
         Matrix3f m = new Matrix3f(x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z);
         return new Quaternionf().setFromNormalized(m);
@@ -538,7 +521,6 @@ public class WheelManager {
         d.setTransformation(tr);
     }
 
-    /** Prostopadłościan o środku w 'center' i osiach x,y,z (w świecie) o rozmiarach sx,sy,sz. */
     private static void setBox(Display d, Vector3f center, Vector3f x, Vector3f y, Vector3f z,
                                float sx, float sy, float sz, int interp) {
         Quaternionf q = basis(x, y, z);
@@ -547,7 +529,6 @@ public class WheelManager {
         push(d, new Transformation(t, q, new Vector3f(sx, sy, sz), new Quaternionf()), interp);
     }
 
-    /** Ustawia wszystkie obracające się elementy koła według aktualnego kąta w.angle. */
     private void applyTransforms(Wheel w, int interp) {
         if (w.segs == null) return;
         double R = w.radius;
@@ -555,7 +536,6 @@ public class WheelManager {
         double len = R - rIn;
         double rMid = (rIn + R) / 2.0;
         double step = 2 * Math.PI / w.slots;
-        // pasy stykają się na wewnętrznym brzegu i się nie nakładają (koniec z migotaniem pikseli)
         float barWidth = (float) Math.min(len, 2 * Math.PI * rIn / w.slots * 0.98);
         double rItem = rMid + len * 0.12;
         float itemSize = (float) Math.max(0.28, Math.min(len * 0.5, 2 * Math.PI * rItem / w.slots * 0.85));
@@ -563,7 +543,7 @@ public class WheelManager {
 
         Vector3f up = new Vector3f(0, 1, 0);
         Vector3f n = new Vector3f((float) w.nx, 0, (float) w.nz);
-        Vector3f right = new Vector3f(n.z, 0, -n.x);   // prawa strona patrzącego na koło
+        Vector3f right = new Vector3f(n.z, 0, -n.x);
 
         for (int i = 0; i < w.slots; i++) {
             double th = Math.PI / 2 - i * step - phi;
@@ -571,7 +551,6 @@ public class WheelManager {
             Vector3f rad = comb(right, c, up, s);
             Vector3f tan = comb(right, -s, up, c);
 
-            // sąsiednie pasy leżą na lekko różnej głębokości, więc nigdy nie są w tej samej płaszczyźnie
             int level = (w.slots % 2 == 1 && i == w.slots - 1) ? 2 : (i % 2);
             float zOff = level * 0.02f;
             Vector3f ctr = new Vector3f(rad).mul((float) rMid).add(new Vector3f(n).mul(zOff));
@@ -579,10 +558,9 @@ public class WheelManager {
 
             ItemDisplay icon = w.itemDisp == null ? null : w.itemDisp[i];
             if (icon != null) {
-                // wszystkie przedmioty (też bloki) płasko na pasie, jak zwykłe ikony
                 float lift = zOff + THICK / 2f + 0.05f;
                 Vector3f pos = new Vector3f(rad).mul((float) rItem).add(new Vector3f(n).mul(lift));
-                Vector3f ix = comb(right, s, up, -c);          // "prawo" obrazka = styczna zgodnie z zegarem
+                Vector3f ix = comb(right, s, up, -c);
                 Quaternionf q = basis(ix, rad, n);
                 push(icon, new Transformation(pos, q, new Vector3f(itemSize, itemSize, 0.03f), new Quaternionf()), interp);
             }
@@ -596,7 +574,6 @@ public class WheelManager {
             Vector3f rad = comb(right, c, up, s);
             Vector3f tan = comb(right, -s, up, c);
             Vector3f ctr = new Vector3f(rad).mul((float) ((r0 + r1) / 2.0));
-            // szprychy są cieńsze niż pasy, więc ich ścianki nie leżą w tej samej płaszczyźnie co pasy
             setBox(w.spokes[j], ctr, rad, tan, n, (float) (r1 - r0), 0.1f, 0.1f, interp);
         }
 
@@ -606,3 +583,4 @@ public class WheelManager {
         setBox(w.hub, new Vector3f(), hx, hy, n, 0.9f, 0.9f, 0.5f, interp);
     }
 }
+```[cite: 5]
