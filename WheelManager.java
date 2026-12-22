@@ -419,7 +419,7 @@ public class WheelManager {
 
         float ptrScale = (float) plugin.getConfig().getDouble("pointer.scale", 4.0);
         double ptrHeight = 0.28 * ptrScale;
-        Location pl = base.clone().add(0, w.radius + 0.15 + ptrHeight / 2.0, 0);
+        Location pl = base.clone().add(0, w.radius + 0.02 + ptrHeight / 2.0, 0);
         w.pointer = world.spawn(pl, TextDisplay.class, t -> {
             t.text(Component.text(plugin.getConfig().getString("pointer.symbol", "▼"), pointerColor()));
             t.setBillboard(Display.Billboard.CENTER);
@@ -431,8 +431,8 @@ public class WheelManager {
                     new Vector3f(), new Quaternionf(), new Vector3f(ptrScale), new Quaternionf()));
         });
 
-        double titleGap = Math.max(0.55, ptrHeight * 0.55);
-        Location tl = base.clone().add(0, w.radius + 0.15 + ptrHeight + titleGap, 0);
+        double titleGap = Math.max(0.24, ptrHeight * 0.28);
+        Location tl = base.clone().add(0, w.radius + 0.02 + ptrHeight + titleGap, 0);
         w.titleDisp = world.spawn(tl, TextDisplay.class, t -> {
             t.text(Texts.legacy(titleOf(w)));
             t.setBillboard(Display.Billboard.CENTER);
@@ -441,7 +441,7 @@ public class WheelManager {
             t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
             t.setShadowed(true);
             t.setTransformation(new Transformation(
-                    new Vector3f(0f, 0.18f, 0f), new Quaternionf(), new Vector3f(1f), new Quaternionf()));
+                    new Vector3f(0f, 0.06f, 0f), new Quaternionf(), new Vector3f(1f), new Quaternionf()));
         });
 
         float width = (float) (w.radius * 1.8);
