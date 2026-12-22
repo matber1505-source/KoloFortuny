@@ -1,0 +1,32 @@
+# Domyślny promień koła (w blokach) i odległość, w jakiej koło pojawia się przed Tobą po /kolo create
+default-radius: 2.5
+spawn-distance: 3.0
+default-title: "&6KOŁO FORTUNY"
+
+spin:
+  # Jak długo kręci się koło (20 ticków = 1 sekunda)
+  duration-ticks: 140
+  # Ile pełnych obrotów (losowo od min do max) wykona koło, zanim się zatrzyma
+  min-turns: 3
+  max-turns: 5
+
+sounds:
+  enabled: true
+  volume: 1.0
+
+# Materiały, z których zbudowane jest koło (muszą być blokami)
+colors:
+  a: RED_CONCRETE
+  b: LIME_CONCRETE
+  # kolor ostatniego pasa, gdy liczba miejsc jest nieparzysta
+  c: ORANGE_CONCRETE
+  spoke: GOLD_BLOCK
+  hub: COPPER_BLOCK
+  pointer: RED_CONCRETE
+
+# Kody kolorów: &. Zmienne: {player}, {item}
+messages:
+  no-permission: "&cNie masz uprawnień."
+  spinning: "&cKoło już się kręci!"
+  empty: "&cKoło jest puste. Dodaj przedmioty komendą /kolo edit."
+  win: "&6[Koło Fortuny] &fGracz &e{player} &fwylosował &d{item}&f!"

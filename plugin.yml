@@ -1,0 +1,17 @@
+name: KoloFortuny
+version: '${project.version}'
+main: pl.kolofortuny.KoloFortuny
+api-version: '1.21'
+description: Kolo fortuny z animacja kreceniem i losowaniem nagrod.
+commands:
+  kolo:
+    description: Zarzadzanie kolem fortuny
+    aliases: [kolofortuny, wheel]
+    usage: /<command> help
+permissions:
+  kolo.admin:
+    description: Tworzenie i edycja kol
+    default: op
+  kolo.spin:
+    description: Krecenie kolem
+    default: true
