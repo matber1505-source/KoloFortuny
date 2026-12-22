@@ -16,10 +16,19 @@ sounds:
 
 # Materiały, z których zbudowane jest koło (muszą być blokami)
 colors:
-  a: RED_CONCRETE
-  b: LIME_CONCRETE
-  # kolor ostatniego pasa, gdy liczba miejsc jest nieparzysta
-  c: ORANGE_CONCRETE
+  # Kolory kolejnych miejsc (po kolei, potem od początku). Każde miejsce ma inny kolor.
+  palette:
+    - RED_CONCRETE
+    - ORANGE_CONCRETE
+    - YELLOW_CONCRETE
+    - LIME_CONCRETE
+    - GREEN_CONCRETE
+    - CYAN_CONCRETE
+    - LIGHT_BLUE_CONCRETE
+    - BLUE_CONCRETE
+    - PURPLE_CONCRETE
+    - MAGENTA_CONCRETE
+    - PINK_CONCRETE
   spoke: GOLD_BLOCK
   hub: COPPER_BLOCK
   pointer: RED_CONCRETE

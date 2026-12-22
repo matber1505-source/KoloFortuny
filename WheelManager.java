@@ -272,8 +272,8 @@ public class WheelManager {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         int k = filled.get(rnd.nextInt(filled.size()));
         double step = 360.0 / w.slots;
-        double off = (rnd.nextDouble() * 2.0 - 1.0) * step * 0.38;     // nie zatrzymuj się idealnie na środku
-        double targetMod = mod(-k * step - off, 360.0);
+        // koło zatrzymuje się dokładnie tak, że środek wylosowanego miejsca jest pod wskaźnikiem
+        double targetMod = mod(-k * step, 360.0);
         double startMod = mod(w.angle, 360.0);
         int minT = Math.max(1, plugin.getConfig().getInt("spin.min-turns", 3));
         int maxT = Math.max(minT, plugin.getConfig().getInt("spin.max-turns", 5));
@@ -374,9 +374,29 @@ public class WheelManager {
         return (m != null && m.isBlock()) ? m : def;
     }
 
+    private List<Material> palette() {
+        List<Material> list = new ArrayList<>();
+        for (String name : plugin.getConfig().getStringList("colors.palette")) {
+            Material m = Material.matchMaterial(name);
+            if (m != null && m.isBlock()) list.add(m);
+        }
+        if (list.size() < 3) {
+            list = new ArrayList<>(List.of(
+                    Material.RED_CONCRETE, Material.ORANGE_CONCRETE, Material.YELLOW_CONCRETE,
+                    Material.LIME_CONCRETE, Material.GREEN_CONCRETE, Material.CYAN_CONCRETE,
+                    Material.LIGHT_BLUE_CONCRETE, Material.BLUE_CONCRETE, Material.PURPLE_CONCRETE,
+                    Material.MAGENTA_CONCRETE, Material.PINK_CONCRETE));
+        }
+        return list;
+    }
+
+    /** Każde miejsce w innym kolorze z palety; ostatnie nigdy nie ma koloru pierwszego. */
     private Material colorFor(int i, int n) {
-        if (n % 2 == 1 && i == n - 1) return mat("colors.c", Material.ORANGE_CONCRETE);
-        return i % 2 == 0 ? mat("colors.a", Material.RED_CONCRETE) : mat("colors.b", Material.LIME_CONCRETE);
+        List<Material> pal = palette();
+        int p = pal.size();
+        int idx = i % p;
+        if (i == n - 1 && n > 1 && idx == 0) idx = 1;
+        return pal.get(idx);
     }
 
     // ------------------------------------------------------------------ spawn / remove
@@ -437,7 +457,7 @@ public class WheelManager {
             icon.setAmount(1);
             w.itemDisp[i] = world.spawn(base, ItemDisplay.class, d -> {
                 d.setItemStack(icon);
-                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GUI);
+                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 d.setBillboard(Display.Billboard.FIXED);
                 d.setPersistent(false);
                 d.setBrightness(new Display.Brightness(15, 15));
@@ -505,12 +525,14 @@ public class WheelManager {
     private void applyTransforms(Wheel w, int interp) {
         if (w.segs == null) return;
         double R = w.radius;
-        double rIn = R * 0.42;
+        double rIn = R * 0.5;
         double len = R - rIn;
         double rMid = (rIn + R) / 2.0;
         double step = 2 * Math.PI / w.slots;
-        double barWidth = Math.min(len, 2 * Math.PI * rMid / w.slots * 0.80);
-        float itemSize = (float) Math.max(0.3, Math.min(len * 0.55, barWidth * 1.25));
+        // pasy stykają się na wewnętrznym brzegu i się nie nakładają (koniec z migotaniem pikseli)
+        float barWidth = (float) Math.min(len, 2 * Math.PI * rIn / w.slots * 0.98);
+        double rItem = rMid + len * 0.12;
+        float itemSize = (float) Math.max(0.28, Math.min(len * 0.5, 2 * Math.PI * rItem / w.slots * 0.85));
         double phi = Math.toRadians(w.angle);
 
         Vector3f up = new Vector3f(0, 1, 0);
@@ -522,13 +544,20 @@ public class WheelManager {
             double c = Math.cos(th), s = Math.sin(th);
             Vector3f rad = comb(right, c, up, s);
             Vector3f tan = comb(right, -s, up, c);
-            Vector3f ctr = new Vector3f(rad).mul((float) rMid);
-            setBox(w.segs[i], ctr, rad, tan, n, (float) len, (float) barWidth, THICK, interp);
+
+            // sąsiednie pasy leżą na lekko różnej głębokości, więc nigdy nie są w tej samej płaszczyźnie
+            int level = (w.slots % 2 == 1 && i == w.slots - 1) ? 2 : (i % 2);
+            float zOff = level * 0.02f;
+            Vector3f ctr = new Vector3f(rad).mul((float) rMid).add(new Vector3f(n).mul(zOff));
+            setBox(w.segs[i], ctr, rad, tan, n, (float) len, barWidth, THICK, interp);
 
             ItemDisplay icon = w.itemDisp == null ? null : w.itemDisp[i];
             if (icon != null) {
-                Vector3f pos = new Vector3f(rad).mul((float) (rMid + len * 0.08))
-                        .add(new Vector3f(n).mul(THICK / 2f + 0.04f));
+                ItemStack it = w.items[i];
+                boolean cube = it != null && it.getType().isBlock() && it.getType().isSolid();
+                // płaskie przedmioty tuż nad pasem, bloki jako kostki leżące na pasie
+                float lift = zOff + THICK / 2f + (cube ? itemSize * 0.5f + 0.01f : 0.05f);
+                Vector3f pos = new Vector3f(rad).mul((float) rItem).add(new Vector3f(n).mul(lift));
                 Vector3f ix = comb(right, s, up, -c);          // "prawo" obrazka = styczna zgodnie z zegarem
                 Quaternionf q = basis(ix, rad, n);
                 push(icon, new Transformation(pos, q, new Vector3f(itemSize), new Quaternionf()), interp);
@@ -536,14 +565,15 @@ public class WheelManager {
         }
 
         double r0 = 0.3;
-        double r1 = rIn + 0.08;
+        double r1 = rIn + 0.05;
         for (int j = 0; j < SPOKES; j++) {
             double th = Math.PI / 2 - j * (2 * Math.PI / SPOKES) - phi;
             double c = Math.cos(th), s = Math.sin(th);
             Vector3f rad = comb(right, c, up, s);
             Vector3f tan = comb(right, -s, up, c);
             Vector3f ctr = new Vector3f(rad).mul((float) ((r0 + r1) / 2.0));
-            setBox(w.spokes[j], ctr, rad, tan, n, (float) (r1 - r0), 0.12f, 0.12f, interp);
+            // szprychy są cieńsze niż pasy, więc ich ścianki nie leżą w tej samej płaszczyźnie co pasy
+            setBox(w.spokes[j], ctr, rad, tan, n, (float) (r1 - r0), 0.1f, 0.1f, interp);
         }
 
         double th = Math.PI / 2 - phi;
@@ -561,7 +591,7 @@ public class WheelManager {
         Vector3f x = comb(right, Math.cos(a), up, Math.sin(a));
         Vector3f y = comb(right, -Math.sin(a), up, Math.cos(a));
         Vector3f pos = new Vector3f(up).mul((float) (w.radius + 0.2))
-                .add(new Vector3f(n).mul(THICK / 2f + 0.06f));
+                .add(new Vector3f(n).mul(THICK / 2f + 0.1f));
         setBox(w.pointer, pos, x, y, n, 0.5f, 0.5f, 0.14f, 0);
     }
 }
